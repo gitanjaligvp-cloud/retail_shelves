@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShelfSense · AI Retail Monitor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#090909;--s1:#111;--s2:#181818;--s3:#1e1e1e;
+  --border:#242424;--border2:#2f2f2f;
+  --accent:#ff6b35;--gold:#ffd700;--green:#39ff14;
+  --red:#ff4444;--purple:#bf5af2;--blue:#00e5ff;--pink:#ff2d78;
+  --text:#efefef;--muted:#555;--muted2:#888;
+  --mono:'Space Mono',monospace;--sans:'Syne',sans-serif;--r:6px;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);display:flex;flex-direction:column}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+#app{display:flex;height:100vh;overflow:hidden}
+#sidebar{width:220px;min-width:220px;background:var(--s1);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.brand{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+.brand-mark{width:30px;height:30px;background:var(--accent);clip-path:polygon(50% 0%,100% 38%,82% 100%,18% 100%,0% 38%);margin-bottom:9px}
+.brand-name{font-size:.95rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.brand-sub{font-family:var(--mono);font-size:.5rem;color:var(--muted);letter-spacing:.1em;margin-top:2px}
+nav{padding:10px 0;flex:1}
+.nav-item{display:flex;align-items:center;gap:9px;padding:10px 18px;font-size:.76rem;font-weight:600;letter-spacing:.04em;color:var(--muted2);cursor:pointer;border-left:3px solid transparent;transition:all .15s;user-select:none}
+.nav-item:hover{color:var(--text);background:var(--s2)}
+.nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(255,107,53,.06)}
+.nav-icon{font-size:.95rem;flex-shrink:0}
+.nav-badge{margin-left:auto;background:var(--purple);color:#fff;font-family:var(--mono);font-size:.45rem;padding:2px 5px;border-radius:3px;letter-spacing:.05em}
+.settings{padding:14px 16px;border-top:1px solid var(--border)}
+.settings-title{font-family:var(--mono);font-size:.52rem;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-bottom:12px}
+.ctrl-row{margin-bottom:12px}
+.ctrl-label{display:flex;justify-content:space-between;font-size:.7rem;font-weight:600;margin-bottom:4px}
+.ctrl-label span:last-child{font-family:var(--mono);font-size:.62rem;color:var(--accent);background:rgba(255,107,53,.1);padding:1px 6px;border-radius:3px}
+input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:var(--border2);border-radius:2px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;background:var(--accent);border-radius:50%;transition:transform .15s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.3)}
+.ctrl-number{width:100%;background:var(--s2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:.7rem;padding:5px 9px;border-radius:4px;outline:none;transition:border-color .15s}
+.ctrl-number:focus{border-color:var(--accent)}
+.btn-clear{width:100%;background:rgba(255,68,68,.1);border:1px solid rgba(255,68,68,.3);color:var(--red);font-family:var(--sans);font-size:.68rem;font-weight:700;letter-spacing:.08em;padding:7px;border-radius:4px;cursor:pointer;transition:background .15s;margin-top:6px}
+.btn-clear:hover{background:rgba(255,68,68,.2)}
+#content{flex:1;overflow:hidden;display:flex;flex-direction:column}
+#topbar{height:50px;min-height:50px;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:10px;background:var(--s1);flex-wrap:wrap}
+#topbar-title{font-size:.76rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+#status-pill{margin-left:auto;font-family:var(--mono);font-size:.58rem;letter-spacing:.08em;padding:3px 10px;border-radius:20px;border:1px solid var(--border2);color:var(--muted2)}
+#status-pill.ok{color:var(--green);border-color:var(--green);background:rgba(57,255,20,.07)}
+#status-pill.low{color:var(--gold);border-color:var(--gold);background:rgba(255,215,0,.07)}
+#status-pill.empty{color:var(--red);border-color:var(--red);background:rgba(255,68,68,.07)}
+.page{display:none;flex:1;overflow-y:auto;padding:22px 26px}
+.page.active{display:block}
+.sec{margin-bottom:26px}
+.sec-hdr{font-family:var(--mono);font-size:.56rem;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:14px}
+.card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.metric-grid{display:grid;gap:10px}
+.mg4{grid-template-columns:repeat(4,1fr)}
+.mg3{grid-template-columns:repeat(3,1fr)}
+.mg2{grid-template-columns:repeat(2,1fr)}
+.metric{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:14px}
+.metric-val{font-family:var(--mono);font-size:1.5rem;font-weight:700;color:var(--accent);line-height:1;margin-bottom:3px}
+.metric-lbl{font-size:.58rem;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+.metric-sub{font-family:var(--mono);font-size:.55rem;color:var(--muted);margin-top:4px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:.62rem;font-weight:700;letter-spacing:.07em;padding:3px 9px;border-radius:4px}
+.b-ok{color:var(--green);background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.25)}
+.b-low{color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.25)}
+.b-empty{color:var(--red);background:rgba(255,68,68,.1);border:1px solid rgba(255,68,68,.25)}
+.b-anom{color:var(--purple);background:rgba(191,90,242,.1);border:1px solid rgba(191,90,242,.25)}
+.b-info{color:var(--blue);background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.2)}
+.b-ai{color:var(--pink);background:rgba(255,45,120,.08);border:1px solid rgba(255,45,120,.25)}
+.b-manual{color:var(--gold);background:rgba(255,215,0,.08);border:1px solid rgba(255,215,0,.2)}
+.b-auto{color:var(--muted2);background:var(--s2);border:1px solid var(--border2)}
+.btn-primary{background:var(--accent);color:#000;border:none;font-family:var(--sans);font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:10px 20px;border-radius:4px;cursor:pointer;transition:opacity .15s,transform .1s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary:hover{opacity:.88}
+.btn-primary:active{transform:scale(.97)}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed}
+.btn-ghost{background:transparent;color:var(--muted2);border:1px solid var(--border2);font-family:var(--sans);font-size:.7rem;font-weight:700;letter-spacing:.07em;padding:8px 16px;border-radius:4px;cursor:pointer;transition:all .15s}
+.btn-ghost:hover{color:var(--text);border-color:var(--muted2)}
+.dropzone{border:1.5px dashed var(--border2);border-radius:var(--r);padding:36px 20px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.dropzone:hover,.dropzone.over{border-color:var(--accent);background:rgba(255,107,53,.04)}
+.dropzone input{display:none}
+.dz-icon{font-size:2.2rem;display:block;margin-bottom:10px;opacity:.35}
+.dz-primary{font-size:.88rem;font-weight:700;margin-bottom:3px}
+.dz-sub{font-family:var(--mono);font-size:.6rem;color:var(--muted)}
+.ts-picker{background:var(--s2);border:1px solid var(--border2);border-radius:var(--r);padding:14px 16px;margin-bottom:14px}
+.ts-toggle{display:flex;align-items:center;gap:10px;margin-bottom:0}
+.ts-toggle label{font-size:.75rem;font-weight:700;cursor:pointer}
+.ts-toggle input[type=checkbox]{accent-color:var(--accent);cursor:pointer;width:14px;height:14px}
+.ts-manual{display:none;margin-top:10px}
+.ts-manual.show{display:block}
+.ts-input{width:100%;background:var(--s1);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:.72rem;padding:7px 10px;border-radius:4px;outline:none;transition:border-color .15s}
+.ts-input:focus{border-color:var(--accent)}
+.ts-hint{font-family:var(--mono);font-size:.56rem;color:var(--muted);margin-top:5px}
+.img-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.img-box{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.img-box-hdr{font-family:var(--mono);font-size:.56rem;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;padding:9px 13px;border-bottom:1px solid var(--border);background:var(--s1)}
+.img-box img{display:block;width:100%;max-height:400px;object-fit:contain;background:#050505}
+.spinner-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:36px;color:var(--muted);font-family:var(--mono);font-size:.62rem;letter-spacing:.1em}
+.spin{width:38px;height:38px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.73rem}
+thead tr{border-bottom:1px solid var(--border2)}
+th{font-family:var(--mono);font-size:.53rem;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;padding:7px 13px;text-align:left;font-weight:400}
+td{padding:9px 13px;border-bottom:1px solid var(--border);color:var(--muted2)}
+td.mono{font-family:var(--mono);font-size:.65rem}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--s2);color:var(--text)}
+.chart-wrap{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.chart-wrap canvas{max-height:260px}
+.progress-bar{height:5px;background:var(--border2);border-radius:3px;overflow:hidden;margin-top:6px}
+.progress-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .4s ease}
+
+
+
+.empty-state{text-align:center;padding:50px 20px;color:var(--muted);font-family:var(--mono);font-size:.65rem;letter-spacing:.1em}
+.empty-icon{font-size:2.2rem;display:block;margin-bottom:12px;opacity:.25}
+#toast{position:fixed;bottom:18px;right:18px;padding:9px 16px;border-radius:5px;font-family:var(--mono);font-size:.65rem;letter-spacing:.04em;opacity:0;transform:translateY(6px);transition:all .25s;pointer-events:none;z-index:999;max-width:300px}
+#toast.show{opacity:1;transform:translateY(0)}
+#toast.success{background:rgba(57,255,20,.15);border:1px solid var(--green);color:var(--green)}
+#toast.error{background:rgba(255,68,68,.15);border:1px solid var(--red);color:var(--red)}
+#toast.info{background:rgba(0,229,255,.1);border:1px solid var(--blue);color:var(--blue)}
+.insight-card{background:var(--s1);border:1px solid var(--border);border-left:4px solid var(--pink);border-radius:var(--r);padding:18px;margin-bottom:14px;animation:fadeIn .3s ease}
+.insight-title{font-family:var(--mono);font-size:.56rem;letter-spacing:.18em;color:var(--pink);text-transform:uppercase;margin-bottom:8px}
+.insight-body{font-size:.82rem;line-height:1.65;color:var(--muted2)}
+.risk-badge{display:inline-block;font-family:var(--mono);font-size:.7rem;font-weight:700;padding:4px 12px;border-radius:4px;margin-bottom:8px}
+.risk-LOW{color:var(--green);background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.3)}
+.risk-MEDIUM{color:var(--gold);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.3)}
+.risk-HIGH{color:var(--accent);background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.3)}
+.risk-CRITICAL{color:var(--red);background:rgba(255,68,68,.1);border:1px solid rgba(255,68,68,.3)}
+.action-item{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--muted2)}
+.action-item:last-child{border-bottom:none}
+.action-num{font-family:var(--mono);font-size:.6rem;color:var(--accent);min-width:18px;margin-top:1px}
+.model-chip{font-family:var(--mono);font-size:.52rem;padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.mc-yolo{color:#ff6b35;background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.3)}
+.mc-lr{color:#00e5ff;background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.2)}
+.mc-if{color:#bf5af2;background:rgba(191,90,242,.08);border:1px solid rgba(191,90,242,.25)}
+
+.freq-box{background:linear-gradient(135deg,rgba(255,107,53,.08),rgba(255,215,0,.05));border:1px solid rgba(255,107,53,.25);border-radius:var(--r);padding:18px;text-align:center}
+.freq-val{font-family:var(--mono);font-size:1.9rem;font-weight:700;color:var(--accent);line-height:1}
+.freq-sub{font-size:.72rem;color:var(--muted2);margin-top:4px}
+.anom-card{background:var(--s1);border:1px solid var(--border);border-left:4px solid var(--purple);border-radius:5px;padding:13px 16px;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;animation:fadeIn .25s ease}
+.anom-count{font-family:var(--mono);font-size:1.4rem;font-weight:700;color:var(--purple)}
+.anom-z{font-family:var(--mono);font-size:.58rem;color:var(--muted)}
+.src-tag{font-family:var(--mono);font-size:.52rem;padding:2px 6px;border-radius:3px;background:var(--s2);color:var(--muted2);border:1px solid var(--border2)}
+.row{display:flex;gap:14px}
+.col{flex:1;min-width:0}
+#webcam-video{width:100%;border-radius:var(--r);background:#000;display:block}
+#webcam-canvas{display:none}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+@media(max-width:900px){
+  #sidebar{width:56px;min-width:56px}
+  .brand-name,.brand-sub,.nav-item span:not(.nav-icon),.settings{display:none}
+  .nav-item{justify-content:center;padding:12px}
+  .mg4{grid-template-columns:1fr 1fr}
+  .img-grid,.row{grid-template-columns:1fr;flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══ SIDEBAR ══ -->
+<aside id="sidebar">
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <div class="brand-name">ShelfSense</div>
+    <div class="brand-sub">AI RETAIL MONITOR v3</div>
+  </div>
+  <nav>
+    <div class="nav-item active" data-page="scan"><span class="nav-icon">📷</span><span>Scan Image</span></div>
+    <div class="nav-item" data-page="webcam"><span class="nav-icon">🎥</span><span>Live Webcam</span></div>
+    <div class="nav-item" data-page="dashboard"><span class="nav-icon">📊</span><span>Dashboard</span></div>
+    <div class="nav-item" data-page="predict"><span class="nav-icon">🔮</span><span>Restock Predict</span></div>
+    <div class="nav-item" data-page="anomaly"><span class="nav-icon">⚡</span><span>Anomaly Detect</span></div>
+    </nav>
+  <div class="settings">
+    <div class="settings-title">Shelf Config</div>
+    <div class="ctrl-row"><div class="ctrl-label"><label>Capacity</label></div><input class="ctrl-number" type="number" id="s-cap" value="50" min="1" max="9999"></div>
+    <div class="ctrl-row"><div class="ctrl-label"><label>Low Stock Thr.</label></div><input class="ctrl-number" type="number" id="s-low" value="20" min="1" max="9998"></div>
+    <input type="hidden" id="s-conf" value="0.25">
+    <input type="hidden" id="s-iou" value="0.45">
+    <input type="hidden" id="s-zscore" value="2.0">
+    <button class="btn-clear" onclick="clearLogs()">🗑 Clear All Logs</button>
+  </div>
+</aside>
+
+<!-- ══ MAIN ══ -->
+<div id="content">
+  <div id="topbar">
+    <div id="topbar-title">Scan Image</div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <span class="model-chip mc-yolo">YOLOv8x</span>
+      <span class="model-chip mc-lr">LinearRegression</span>
+      <span class="model-chip mc-if">IsolationForest</span>
+    </div>
+    <div id="status-pill">NO SCANS YET</div>
+  </div>
+
+  <!-- PAGE: SCAN -->
+  <div class="page active" id="page-scan">
+    <div class="sec">
+      <div class="sec-hdr">01 — Upload Image</div>
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+        <input type="file" id="file-input" accept="image/*" onchange="onFileSelect(this.files[0])">
+        <span class="dz-icon">⬡</span>
+        <div class="dz-primary">Drop shelf image here</div>
+        <div class="dz-sub">JPG · PNG · WEBP — or click to browse</div>
+      </div>
+    </div>
+
+    <!-- Timestamp picker -->
+    <div class="ts-picker" id="ts-picker" style="display:none">
+      <div class="ts-toggle">
+        <input type="checkbox" id="ts-manual-toggle" onchange="toggleManualTs(this.checked)">
+        <label for="ts-manual-toggle">Set custom timestamp for this scan</label>
+        <span class="badge b-auto" id="ts-mode-badge" style="margin-left:auto">🕐 AUTO</span>
+      </div>
+      <div class="ts-manual" id="ts-manual-wrap">
+        <input class="ts-input" type="datetime-local" id="ts-input" style="margin-top:10px">
+        <div class="ts-hint">📅 Use this to backfill a photo taken earlier — gives accurate time-based depletion rates</div>
+      </div>
+    </div>
+
+    <div id="scan-body" style="display:none">
+      <div class="img-grid" style="margin-bottom:14px">
+        <div class="img-box">
+          <div class="img-box-hdr">Original</div>
+          <img id="orig-img" src="" alt="original">
+        </div>
+        <div class="img-box">
+          <div class="img-box-hdr">Annotated · YOLOv8x</div>
+          <div id="result-box" style="min-height:180px;display:flex;align-items:center;justify-content:center;background:#050505">
+            <div class="empty-state" style="padding:24px"><span class="empty-icon">⬡</span>Run detection to see result</div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap">
+        <button class="btn-primary" id="run-btn" onclick="runDetection()">▶ Run Detection</button>
+        <button class="btn-ghost" onclick="resetScan()">✕ Clear</button>
+        <div id="scan-badge" style="margin-left:auto"></div>
+        <div id="ts-used-badge"></div>
+      </div>
+      <div id="scan-metrics" class="metric-grid mg4" style="margin-bottom:18px;display:none"></div>
+    </div>
+  </div>
+
+  <!-- PAGE: WEBCAM -->
+  <div class="page" id="page-webcam">
+    <div class="row" style="align-items:flex-start">
+      <div class="col" style="max-width:55%">
+        <div class="sec-hdr">Live Feed · YOLOv8x</div>
+        <div class="img-box" style="margin-bottom:12px">
+          <div class="img-box-hdr" id="wc-hdr">WAITING FOR CAMERA</div>
+          <video id="webcam-video" autoplay playsinline muted></video>
+          <canvas id="webcam-canvas"></canvas>
+        </div>
+        <div id="wc-result-box" style="display:none">
+          <div class="img-box"><div class="img-box-hdr">Annotated Frame</div>
+          <img id="wc-result-img" src="" alt="webcam result" style="width:100%;max-height:300px;object-fit:contain;background:#050505"></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="sec-hdr">Controls</div>
+        <div class="card" style="margin-bottom:12px">
+          <div style="display:flex;gap:10px;margin-bottom:12px">
+            <button class="btn-primary" id="wc-start-btn" onclick="startWebcam()">▶ Start Camera</button>
+            <button class="btn-ghost" id="wc-stop-btn" onclick="stopWebcam()" style="display:none">⏹ Stop</button>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><label>Auto-scan every (s)</label><span id="wc-iv">3</span></div>
+            <input type="range" id="wc-interval" min="1" max="30" step="1" value="3" oninput="document.getElementById('wc-iv').textContent=this.value">
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:.73rem;margin-top:10px;cursor:pointer">
+            <input type="checkbox" id="wc-autolog" checked style="accent-color:var(--accent)"> Auto-log scans
+          </label>
+        </div>
+        <div class="sec-hdr">Live Stats</div>
+        <div class="metric-grid mg2" style="margin-bottom:10px">
+          <div class="metric"><div class="metric-val" id="wc-count">—</div><div class="metric-lbl">Live Count</div></div>
+          <div class="metric"><div class="metric-val" id="wc-ms">—</div><div class="metric-lbl">Inference ms</div></div>
+        </div>
+        <div style="margin-top:10px" id="wc-badge"></div>
+        <div style="margin-top:12px">
+          <div class="progress-bar"><div class="progress-fill" id="wc-fill-bar" style="width:0%"></div></div>
+          <div style="font-family:var(--mono);font-size:.58rem;color:var(--muted);margin-top:3px" id="wc-fill-lbl">— % shelf fill</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: DASHBOARD -->
+  <div class="page" id="page-dashboard">
+    <div id="dash-empty" class="empty-state"><span class="empty-icon">📊</span>NO SCANS YET — RUN DETECTIONS FIRST</div>
+    <div id="dash-content" style="display:none">
+      <div class="sec">
+        <div class="sec-hdr">Key Metrics</div>
+        <div class="metric-grid mg4" id="dash-kpis"></div>
+      </div>
+      <div class="row" style="margin-bottom:22px">
+        <div class="col">
+          <div class="sec-hdr">Product Count Over Time</div>
+          <div class="chart-wrap"><canvas id="chart-count"></canvas></div>
+        </div>
+        <div class="col" style="max-width:240px">
+          <div class="sec-hdr">Status Breakdown</div>
+          <div class="chart-wrap" style="height:100%;display:flex;align-items:center;justify-content:center">
+            <canvas id="chart-status" style="max-height:200px"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-hdr">Scan History</div>
+        <div class="card" style="padding:0">
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Timestamp</th><th>TS Type</th><th>Source</th><th>Count</th><th>Fill%</th><th>Status</th></tr></thead>
+              <tbody id="log-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: PREDICT -->
+  <div class="page" id="page-predict">
+    <div id="pred-empty" class="empty-state"><span class="empty-icon">🔮</span>NEED ≥ 2 SCANS FOR PREDICTION</div>
+    <div id="pred-content" style="display:none">
+      <div class="sec">
+        <div class="sec-hdr">ML Depletion Analysis · LinearRegression (scikit-learn)</div>
+        <div class="metric-grid mg4" id="pred-kpis"></div>
+        <div id="pred-warn" style="display:none;margin-top:10px;font-family:var(--mono);font-size:.62rem;color:var(--gold);background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.2);border-radius:4px;padding:9px 13px">
+          ⚠ Scans too close in time — use custom timestamps or scan at different times for accurate time-based predictions
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-hdr">How Often to Restock</div>
+        <div class="row">
+          <div class="col"><div id="freq-box"></div></div>
+          <div class="col"><div id="restock-box"></div></div>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:22px">
+        <div class="col">
+          <div class="sec-hdr">Δ Count &amp; Scan Intervals</div>
+          <div class="chart-wrap"><canvas id="chart-diff"></canvas></div>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-hdr" id="proj-hdr">24-Hour Forward Projection · LinearRegression</div>
+        <div class="chart-wrap" style="margin-bottom:14px"><canvas id="chart-proj"></canvas></div>
+        <div class="card" style="padding:0">
+          <div class="tbl-wrap" style="max-height:300px;overflow-y:auto">
+            <table>
+              <thead><tr><th id="proj-th">Time</th><th>Projected Count</th><th>Fill %</th><th>Status</th></tr></thead>
+              <tbody id="proj-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: ANOMALY -->
+  <div class="page" id="page-anomaly">
+    <div id="anom-empty" class="empty-state"><span class="empty-icon">⚡</span>NEED ≥ 5 SCANS FOR ISOLATION FOREST</div>
+    <div id="anom-content" style="display:none">
+      <div class="sec">
+        <div class="sec-hdr">ML Anomaly Detection · IsolationForest (scikit-learn)</div>
+        <div class="metric-grid mg3" id="anom-kpis"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-hdr">Count History with Anomaly Markers</div>
+        <div class="chart-wrap"><canvas id="chart-anom"></canvas></div>
+      </div>
+      <div class="row">
+        <div class="col">
+          <div class="sec-hdr">Flagged Events</div>
+          <div id="anom-cards"></div>
+        </div>
+        <div class="col">
+          <div class="sec-hdr">Isolation Forest Scores (most anomalous first)</div>
+          <div class="card" style="padding:0">
+            <div class="tbl-wrap" style="max-height:340px;overflow-y:auto">
+              <table>
+                <thead><tr><th>Timestamp</th><th>Count</th><th>IF Score</th><th>Flag</th></tr></thead>
+                <tbody id="if-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  </div>
+
+</div>
+</div>
+<div id="toast"></div>
+
+<script>
+const CAP=()=>parseInt(document.getElementById('s-cap').value)||50;
+const LOW=()=>parseInt(document.getElementById('s-low').value)||20;
+const CONF=()=>document.getElementById('s-conf').value;
+const IOU=()=>document.getElementById('s-iou').value;
+const ZS=()=>document.getElementById('s-zscore').value;
+
+// Nav
+const TITLES={scan:'Scan Image',webcam:'Live Webcam',dashboard:'Dashboard',predict:'Restock Prediction',anomaly:'Anomaly Detection',};
+document.querySelectorAll('.nav-item').forEach(el=>{
+  el.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    el.classList.add('active');
+    const pg=el.dataset.page;
+    document.getElementById(`page-${pg}`).classList.add('active');
+    document.getElementById('topbar-title').textContent=TITLES[pg];
+    if(pg==='dashboard')loadDashboard();
+    if(pg==='predict')loadPredict();
+    if(pg==='anomaly')loadAnomaly();
+  });
+});
+
+// Toast
+let _tt;
+function toast(msg,type='info'){const t=document.getElementById('toast');t.textContent=msg;t.className=`show ${type}`;clearTimeout(_tt);_tt=setTimeout(()=>t.className='',3200);}
+
+// Status pill
+function setStatusPill(status,count){
+  const p=document.getElementById('status-pill');
+  const m={'STOCK OK':['ok','🟢 STOCK OK'],'LOW STOCK':['low','🟡 LOW STOCK'],'EMPTY':['empty','🔴 EMPTY']};
+  const[cls,lbl]=m[status]||['',''];
+  p.className=cls;p.textContent=`${lbl}  ·  ${count}`;
+}
+
+// Status badge
+function sBadge(s){const m={'STOCK OK':'b-ok 🟢','LOW STOCK':'b-low 🟡','EMPTY':'b-empty 🔴'};const v=(m[s]||'b-info ⚪').split(' ');return`<span class="badge ${v[0]}">${v[1]} ${s}</span>`;}
+
+// Charts
+const CR={};
+function mkChart(id,cfg){if(CR[id])CR[id].destroy();CR[id]=new Chart(document.getElementById(id).getContext('2d'),cfg);}
+const CD={responsive:true,maintainAspectRatio:true,plugins:{legend:{labels:{color:'#777',font:{family:'Space Mono',size:10}}}},scales:{x:{ticks:{color:'#444',font:{family:'Space Mono',size:9}},grid:{color:'#1a1a1a'}},y:{ticks:{color:'#444',font:{family:'Space Mono',size:9}},grid:{color:'#1a1a1a'}}}};
+
+// API
+async function apiDetect(file,source,customTs){
+  const fd=new FormData();
+  fd.append('image',file);fd.append('conf',CONF());fd.append('iou',IOU());
+  fd.append('capacity',CAP());fd.append('low_thr',LOW());fd.append('source',source);
+  fd.append('custom_timestamp',customTs||'');
+  const r=await fetch('/api/detect',{method:'POST',body:fd});
+  if(!r.ok)throw new Error(await r.text());
+  return r.json();
+}
+async function apiAnalytics(){const r=await fetch(`/api/analytics?capacity=${CAP()}&low_thr=${LOW()}&zscore_thr=${ZS()}`);return r.json();}
+
+// ═══ SCAN ═══
+let curFile=null;
+const dz=document.getElementById('dropzone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f?.type.startsWith('image/'))onFileSelect(f);else toast('Drop an image file','error')});
+
+function onFileSelect(f){
+  if(!f)return;curFile=f;
+  document.getElementById('orig-img').src=URL.createObjectURL(f);
+  document.getElementById('scan-body').style.display='block';
+  document.getElementById('ts-picker').style.display='block';
+  dz.style.display='none';
+  document.getElementById('result-box').innerHTML='<div class="empty-state" style="padding:24px"><span class="empty-icon">⬡</span>Click "Run Detection"</div>';
+  document.getElementById('scan-badge').innerHTML='';
+  document.getElementById('scan-metrics').style.display='none';
+  const now=new Date();now.setSeconds(0,0);
+  document.getElementById('ts-input').value=now.toISOString().slice(0,16);
+}
+
+function toggleManualTs(checked){
+  document.getElementById('ts-manual-wrap').classList.toggle('show',checked);
+  document.getElementById('ts-mode-badge').textContent=checked?'📅 MANUAL':'🕐 AUTO';
+  document.getElementById('ts-mode-badge').className=`badge ${checked?'b-manual':'b-auto'}`;
+}
+
+function resetScan(){
+  curFile=null;document.getElementById('file-input').value='';
+  document.getElementById('scan-body').style.display='none';
+  document.getElementById('ts-picker').style.display='none';
+  document.getElementById('ts-manual-toggle').checked=false;
+  toggleManualTs(false);dz.style.display='block';
+}
+
+async function runDetection(){
+  if(!curFile)return;
+  const btn=document.getElementById('run-btn');btn.disabled=true;
+  document.getElementById('result-box').innerHTML='<div class="spinner-wrap"><div class="spin"></div>YOLOv8x inferencing…</div>';
+  const manual=document.getElementById('ts-manual-toggle').checked;
+  const customTs=manual?document.getElementById('ts-input').value:'';
+  try{
+    const d=await apiDetect(curFile,'upload',customTs);
+    document.getElementById('result-box').innerHTML=`<img src="data:image/jpeg;base64,${d.image}" style="width:100%;max-height:400px;object-fit:contain;background:#050505">`;
+    const cap=CAP();
+    const m=document.getElementById('scan-metrics');m.style.display='grid';
+    m.innerHTML=`
+      <div class="metric"><div class="metric-val">${d.count}</div><div class="metric-lbl">Products</div><div class="metric-sub">YOLOv8x</div></div>
+      <div class="metric"><div class="metric-val">${d.inference_ms}</div><div class="metric-lbl">Inference ms</div></div>
+      <div class="metric"><div class="metric-val">${d.fill_pct}%</div><div class="metric-lbl">Shelf Fill</div></div>
+      <div class="metric"><div class="metric-val" style="color:${d.count-cap<0?'var(--red)':'var(--green)'}">${d.count-cap>0?'+':''}${d.count-cap}</div><div class="metric-lbl">vs Capacity</div></div>
+    `;
+    document.getElementById('scan-badge').innerHTML=sBadge(d.status);
+    document.getElementById('ts-used-badge').innerHTML=`<span class="badge ${d.ts_source==='manual'?'b-manual':'b-auto'}">${d.ts_source==='manual'?'📅 MANUAL':'🕐 AUTO'} · ${d.timestamp}</span>`;
+    setStatusPill(d.status,d.count);
+    toast(`${d.count} products · ${d.inference_ms}ms · TS: ${d.ts_source}`,'success');
+  }catch(e){
+    toast('Inference failed: '+e.message,'error');
+    document.getElementById('result-box').innerHTML=`<div class="empty-state" style="color:var(--red);padding:24px">⚠ ${e.message}</div>`;
+  }finally{btn.disabled=false;}
+}
+
+// ═══ WEBCAM ═══
+let wcStream=null,wcTimer=null;
+async function startWebcam(){
+  try{wcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    document.getElementById('webcam-video').srcObject=wcStream;
+    document.getElementById('wc-hdr').textContent='LIVE FEED';
+    document.getElementById('wc-start-btn').style.display='none';
+    document.getElementById('wc-stop-btn').style.display='inline-flex';
+    startWcLoop();toast('Webcam started','success');
+  }catch(e){toast('Camera error: '+e.message,'error');}
+}
+function stopWebcam(){
+  if(wcStream){wcStream.getTracks().forEach(t=>t.stop());wcStream=null;}
+  clearInterval(wcTimer);
+  document.getElementById('wc-start-btn').style.display='inline-flex';
+  document.getElementById('wc-stop-btn').style.display='none';
+  document.getElementById('wc-hdr').textContent='WAITING FOR CAMERA';
+  toast('Webcam stopped','info');
+}
+function startWcLoop(){
+  const run=async()=>{
+    if(!wcStream)return;
+    const v=document.getElementById('webcam-video'),c=document.getElementById('webcam-canvas');
+    c.width=v.videoWidth||640;c.height=v.videoHeight||480;
+    c.getContext('2d').drawImage(v,0,0);
+    c.toBlob(async blob=>{
+      if(!blob)return;
+      const f=new File([blob],'frame.jpg',{type:'image/jpeg'});
+      try{
+        const d=await apiDetect(f,document.getElementById('wc-autolog').checked?'webcam':'_noLog','');
+        document.getElementById('wc-count').textContent=d.count;
+        document.getElementById('wc-ms').textContent=d.inference_ms;
+        document.getElementById('wc-badge').innerHTML=sBadge(d.status);
+        document.getElementById('wc-fill-bar').style.width=d.fill_pct+'%';
+        document.getElementById('wc-fill-lbl').textContent=`${d.fill_pct}% shelf fill`;
+        document.getElementById('wc-result-img').src=`data:image/jpeg;base64,${d.image}`;
+        document.getElementById('wc-result-box').style.display='block';
+        setStatusPill(d.status,d.count);
+      }catch{}
+    },'image/jpeg',0.85);
+  };
+  run();
+  wcTimer=setInterval(run,parseInt(document.getElementById('wc-interval').value)*1000);
+  document.getElementById('wc-interval').addEventListener('input',()=>{clearInterval(wcTimer);wcTimer=setInterval(run,parseInt(document.getElementById('wc-interval').value)*1000);});
+}
+
+// ═══ DASHBOARD ═══
+async function loadDashboard(){
+  const{log,analytics:a}=await apiAnalytics();
+  const emp=document.getElementById('dash-empty'),con=document.getElementById('dash-content');
+  if(!log.length){emp.style.display='block';con.style.display='none';return;}
+  emp.style.display='none';con.style.display='block';
+  const cap=CAP();
+  document.getElementById('dash-kpis').innerHTML=`
+    <div class="metric"><div class="metric-val">${a.total_scans}</div><div class="metric-lbl">Total Scans</div></div>
+    <div class="metric"><div class="metric-val">${a.latest}</div><div class="metric-lbl">Latest Count</div></div>
+    <div class="metric"><div class="metric-val">${a.mean}</div><div class="metric-lbl">Avg Count</div></div>
+    <div class="metric"><div class="metric-val">${a.min} / ${a.max}</div><div class="metric-lbl">Min / Max</div></div>
+  `;
+  const labels=log.map((_,i)=>`#${i+1}`),counts=log.map(e=>e.count);
+  mkChart('chart-count',{type:'line',data:{labels,datasets:[
+    {label:'Count',data:counts,borderColor:'#ff6b35',backgroundColor:'rgba(255,107,53,.07)',borderWidth:2,pointRadius:3,tension:0.3,fill:true},
+    {label:'Low Stock',data:Array(log.length).fill(LOW()),borderColor:'#ffd700',borderDash:[5,3],borderWidth:1.5,pointRadius:0,fill:false},
+    {label:'Capacity',data:Array(log.length).fill(cap),borderColor:'#39ff14',borderDash:[5,3],borderWidth:1.5,pointRadius:0,fill:false},
+  ]},options:{...CD}});
+  const bd=a.status_breakdown||{},SC={'STOCK OK':'#39ff14','LOW STOCK':'#ffd700','EMPTY':'#ff4444'};
+  mkChart('chart-status',{type:'doughnut',data:{labels:Object.keys(bd),datasets:[{data:Object.values(bd),backgroundColor:Object.keys(bd).map(k=>SC[k]||'#666'),borderColor:'#111',borderWidth:2}]},options:{responsive:true,cutout:'65%',plugins:{legend:{position:'bottom',labels:{color:'#888',font:{family:'Space Mono',size:10},padding:10}}}}});
+  document.getElementById('log-table-body').innerHTML=[...log].reverse().map((e,i)=>{
+    const fill=((e.count/cap)*100).toFixed(1);
+    const tsrc=e.ts_source==='manual'?`<span class="badge b-manual">📅 manual</span>`:`<span class="badge b-auto">🕐 auto</span>`;
+    return`<tr><td class="mono">${log.length-i}</td><td class="mono">${e.timestamp}</td><td>${tsrc}</td><td><span class="src-tag">${e.source}</span></td><td class="mono" style="color:var(--text);font-weight:700">${e.count}</td><td class="mono">${fill}%</td><td>${sBadge(e.status)}</td></tr>`;
+  }).join('');
+}
+
+// ═══ PREDICT ═══
+async function loadPredict(){
+  const{log,analytics:a}=await apiAnalytics();
+  const emp=document.getElementById('pred-empty'),con=document.getElementById('pred-content');
+  if(log.length<2||!a.prediction){emp.style.display='block';con.style.display='none';return;}
+  emp.style.display='none';con.style.display='block';
+  const p=a.prediction,cap=CAP(),low=LOW();
+  const timeBased=p.rate_per_hour>0;
+  document.getElementById('pred-warn').style.display=(!timeBased&&p.diffs?.some(d=>d<0))?'block':'none';
+  const fmtETA=(fmt,eta)=>{
+    if(!fmt)return`<span style="color:var(--muted)">∞ stable</span>`;
+    if(p.already_low&&fmt===p.time_to_low_fmt)return`<span style="color:var(--red)">NOW</span>`;
+    return`<span style="font-size:1rem">${fmt}</span><div style="font-size:.54rem;color:var(--muted);margin-top:2px">ETA ${eta||'—'}</div>`;
+  };
+  const rLabel=p.r2!=null?`LinearRegression R²=${p.r2}`:'avg rate';
+  document.getElementById('pred-kpis').innerHTML=`
+    <div class="metric"><div class="metric-val">${timeBased?p.rate_per_hour:'0'}<span style="font-size:.75rem;color:var(--muted)"> /hr</span></div><div class="metric-lbl">Depletion Rate</div><div class="metric-sub">${rLabel}</div></div>
+    <div class="metric"><div class="metric-val">${fmtETA(p.time_to_low_fmt,p.eta_low)}</div><div class="metric-lbl">Time to Low Stock</div></div>
+    <div class="metric"><div class="metric-val">${fmtETA(p.time_to_empty_fmt,p.eta_empty)}</div><div class="metric-lbl">Time to Empty</div></div>
+    <div class="metric"><div class="metric-val" style="color:${p.restock_qty<0?'var(--blue)':p.restock_qty===0?'var(--green)':'var(--accent)'}">${p.restock_qty<0?'↑ Cap':p.restock_qty===0?'✓ Full':'+'+p.restock_qty}</div><div class="metric-lbl">Restock Qty</div></div>
+  `;
+  // Frequency box
+  const fb=document.getElementById('freq-box');
+  if(p.restock_freq_fmt){
+    fb.innerHTML=`<div class="freq-box">
+      <div style="font-family:var(--mono);font-size:.53rem;letter-spacing:.18em;color:var(--muted);margin-bottom:8px">RESTOCK EVERY</div>
+      <div class="freq-val">${p.restock_freq_fmt}</div>
+      <div class="freq-sub">at current depletion rate (${p.rate_per_hour} units/hr)</div>
+      ${p.restocks_per_day?`<div style="margin-top:10px;font-family:var(--mono);font-size:.7rem;color:var(--accent)">≈ ${p.restocks_per_day}× restocks per day</div>`:''}
+      ${p.avg_scan_interval_h?`<div style="font-family:var(--mono);font-size:.56rem;color:var(--muted);margin-top:4px">avg scan gap: ${(p.avg_scan_interval_h*60).toFixed(0)} min</div>`:''}
+    </div>`;
+  }else{
+    fb.innerHTML=`<div class="freq-box" style="background:var(--s2)"><div class="freq-val" style="font-size:1.2rem;color:var(--muted)">Awaiting data</div><div class="freq-sub">Scan shelves at different stock levels to compute restock frequency</div></div>`;
+  }
+  // Restock rec
+  const rq=p.restock_qty,rb=document.getElementById('restock-box');
+  if(p.over_capacity){
+    rb.innerHTML=`<div class="card" style="border-left:4px solid var(--blue)"><div style="font-family:var(--mono);font-size:.55rem;letter-spacing:.18em;color:var(--muted);margin-bottom:6px">⚠ OVER CAPACITY</div><div style="font-family:var(--mono);font-size:1.5rem;color:var(--blue)">${p.cur} detected</div><div style="font-size:.7rem;color:var(--muted2);margin-top:4px">Raise capacity to ${p.cur}+ in sidebar</div></div>`;
+  }else{
+    const pct=Math.min(100,(p.cur/cap*100)).toFixed(1),urg=p.cur===0?'#ff4444':p.cur<low?'#ffd700':'#39ff14';
+    rb.innerHTML=`<div class="card" style="border-left:4px solid ${urg}">
+      <div style="font-family:var(--mono);font-size:.55rem;letter-spacing:.18em;color:var(--muted);margin-bottom:6px">RECOMMENDATION</div>
+      <div style="font-family:var(--mono);font-size:1.6rem;font-weight:700;color:${urg}">+${rq} units</div>
+      <div style="font-size:.7rem;color:var(--muted2);margin-top:3px">Current ${p.cur} → Target ${cap}</div>
+      <div class="progress-bar" style="margin-top:10px"><div class="progress-fill" style="width:${pct}%;background:${urg}"></div></div>
+      <div style="font-family:var(--mono);font-size:.58rem;color:var(--muted);margin-top:4px">${pct}% full</div>
+      ${timeBased&&p.eta_empty?`<div style="font-family:var(--mono);font-size:.6rem;color:${urg};margin-top:8px">🕐 Empty by ${p.eta_empty}</div>`:''}
+    </div>`;
+  }
+  // Diff chart
+  if(p.diffs?.length>0){
+    const dl=p.diffs.map((_,i)=>`#${i+1}→#${i+2}`);
+    const im=(p.time_deltas_h||[]).map(d=>d!=null?+(d*60).toFixed(1):0);
+    mkChart('chart-diff',{type:'bar',data:{labels:dl,datasets:[
+      {label:'Δ Count',data:p.diffs,backgroundColor:p.diffs.map(d=>d<0?'rgba(255,68,68,.55)':d>0?'rgba(57,255,20,.4)':'rgba(100,100,100,.25)'),borderColor:p.diffs.map(d=>d<0?'#ff4444':d>0?'#39ff14':'#555'),borderWidth:1,borderRadius:3,yAxisID:'y'},
+      {label:'Interval (min)',data:im,type:'line',borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,.05)',borderWidth:1.5,pointRadius:4,pointBackgroundColor:'#00e5ff',tension:0.3,fill:false,yAxisID:'y2'},
+    ]},options:{...CD,scales:{x:{...CD.scales.x},y:{...CD.scales.y,title:{display:true,text:'Δ Count',color:'#555',font:{family:'Space Mono',size:9}}},y2:{position:'right',ticks:{color:'#00e5ff',font:{family:'Space Mono',size:9}},grid:{drawOnChartArea:false},title:{display:true,text:'Interval (min)',color:'#00e5ff',font:{family:'Space Mono',size:9}}}}}});
+  }
+  // Projection
+  if(a.projection){
+    const isTime=a.projection[0]?.hour!=null;
+    document.getElementById('proj-hdr').textContent=isTime?`24-Hour Projection · ${rLabel}`:'Forward Projection (No Depletion Observed)';
+    document.getElementById('proj-th').textContent=isTime?'Time (+h)':'Step';
+    const pl=a.projection.map(r=>r.label),pc=a.projection.map(r=>r.count);
+    mkChart('chart-proj',{type:'line',data:{labels:pl,datasets:[
+      {label:'Projected',data:pc,borderColor:'#ff6b35',backgroundColor:'rgba(255,107,53,.07)',borderWidth:2,tension:0.3,fill:true,pointRadius:2},
+      {label:'Low Stock',data:Array(a.projection.length).fill(low),borderColor:'#ffd700',borderDash:[5,3],borderWidth:1.5,pointRadius:0,fill:false},
+      {label:'Capacity',data:Array(a.projection.length).fill(cap),borderColor:'#39ff14',borderDash:[5,3],borderWidth:1.5,pointRadius:0,fill:false},
+    ]},options:{...CD}});
+    document.getElementById('proj-table').innerHTML=a.projection.map(r=>`<tr><td class="mono">${r.label}</td><td class="mono" style="color:var(--text);font-weight:700">${r.count}</td><td class="mono">${r.fill}%</td><td>${sBadge(r.status)}</td></tr>`).join('');
+  }
+}
+
+// ═══ ANOMALY ═══
+async function loadAnomaly(){
+  const{log,analytics:a}=await apiAnalytics();
+  const emp=document.getElementById('anom-empty'),con=document.getElementById('anom-content');
+  if(log.length<5||!a.isolation_forest){emp.style.display='block';con.style.display='none';return;}
+  emp.style.display='none';con.style.display='block';
+  const ifr=a.isolation_forest,counts=log.map(e=>e.count),ai=ifr.anomaly_indices||[];
+  document.getElementById('anom-kpis').innerHTML=`
+    <div class="metric"><div class="metric-val">${log.length}</div><div class="metric-lbl">Total Scans</div></div>
+    <div class="metric"><div class="metric-val" style="color:var(--purple)">${ai.length}</div><div class="metric-lbl">Anomalies</div><div class="metric-sub">IsolationForest · cont.=${ifr.contamination}</div></div>
+    <div class="metric"><div class="metric-val">${a.std}</div><div class="metric-lbl">Std Deviation</div></div>
+  `;
+  const labels=log.map((_,i)=>`#${i+1}`),anomPts=counts.map((c,i)=>ai.includes(i)?c:null);
+  mkChart('chart-anom',{type:'line',data:{labels,datasets:[
+    {label:'Count',data:counts,borderColor:'#ff6b35',backgroundColor:'rgba(255,107,53,.07)',borderWidth:2,tension:0.3,fill:true,pointRadius:3,pointBackgroundColor:'#ff6b35'},
+    {label:'Anomaly',data:anomPts,type:'scatter',pointRadius:9,pointBackgroundColor:'rgba(191,90,242,.3)',pointBorderColor:'#bf5af2',pointBorderWidth:2},
+  ]},options:{...CD}});
+  const ce=document.getElementById('anom-cards');
+  if(!ai.length){
+    ce.innerHTML=`<div class="card" style="padding:16px;font-family:var(--mono);font-size:.65rem;color:var(--green)">✅ No anomalies detected by IsolationForest</div>`;
+  } else {
+    ce.innerHTML=ai.map(i=>{
+      const prev=i>0?counts[i-1]:null;
+      const next=i<counts.length-1?counts[i+1]:null;
+      const cur=counts[i];
+      // Determine anomaly type and explanation
+      let type,why,indicates;
+      const cap=CAP(),low=LOW();
+      // Over capacity
+      if(cur>cap){
+        type='📈 Over Capacity';
+        why=`Count (${cur}) exceeds shelf capacity (${cap}) — statistically impossible under normal conditions`;
+        indicates='Capacity setting may be incorrect, or a large batch was stocked beyond the designated shelf limit. Update capacity in settings if the shelf was genuinely expanded.';
+      }
+      // Zero then recovers (detection failure)
+      else if(cur===0&&next!==null&&next>0){
+        type='📷 Detection Failure';
+        why=`Count hit 0 then immediately recovered to ${next} in the next scan`;
+        indicates='Camera was likely blocked, YOLO failed to detect anything (poor lighting, occlusion, or blurred frame). Real shelves do not go empty and restock within one scan interval.';
+      }
+      // Sudden large drop
+      else if(prev!==null&&(prev-cur)>cap*0.3&&cur<prev*0.5){
+        type='📉 Bulk Removal';
+        why=`Count dropped by ${prev-cur} units (${Math.round((prev-cur)/prev*100)}%) in a single scan interval`;
+        indicates='Unusual bulk removal — possible theft, large customer purchase, shelf collapse, or products being pulled for inspection. Normal depletion is gradual.';
+      }
+      // Sudden restock (count goes up significantly)
+      else if(prev!==null&&cur>prev&&(cur-prev)>low){
+        type='📦 Restock Event';
+        why=`Count jumped from ${prev} to ${cur} (+${cur-prev} units) between scans`;
+        indicates='Shelf was restocked during this interval. This is useful data — it tells you exactly when restocking occurred and the restock quantity, helping refine restock scheduling.';
+      }
+      // Stagnant count (no change over several scans)
+      else if(i>=2&&counts[i-1]===cur&&counts[i-2]===cur){
+        type='⏸ Stagnant Count';
+        why=`Count has not changed across multiple consecutive scans (stuck at ${cur})`;
+        indicates='Either no customers are buying (unlikely during open hours), or the camera/detection system has frozen and is returning cached/identical frames. Check camera feed health.';
+      }
+      // Long time gap
+      else if(i>0){
+        const td=log[i]&&log[i-1]?((new Date(log[i].timestamp)-new Date(log[i-1].timestamp))/3600000).toFixed(1):null;
+        if(td&&parseFloat(td)>3){
+          type='⏱ Long Scan Gap';
+          why=`${td}h gap between this scan and the previous one`;
+          indicates='An unusually long gap makes this data point statistically isolated in time. Depletion rates and predictions across this gap are unreliable. Could indicate the monitoring system was offline or the store was closed.';
+        } else {
+          const dir=prev!==null&&cur<prev?'📉 Drop':'📈 Spike';
+          type=dir+' Statistical Outlier';
+          why=`IsolationForest scored this point ${ifr.scores[i]} — far from the cluster of normal readings`;
+          indicates='This count is statistically unusual compared to the overall scan history. The Isolation Forest algorithm found it harder to isolate than normal points, indicating it sits in a sparse region of the data distribution.';
+        }
+      } else {
+        const dir=cur<(counts[1]||cur)?'📉 Drop':'📈 Spike';
+        type=dir+' Statistical Outlier';
+        why=`IsolationForest scored this point ${ifr.scores[i]} — far from the cluster of normal readings`;
+        indicates='This count is statistically unusual compared to the overall scan history. The Isolation Forest algorithm found it harder to isolate than normal points, indicating it sits in a sparse region of the data distribution.';
+      }
+      return`<div class="anom-card" style="flex-direction:column;align-items:flex-start;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
+          <span class="badge b-anom">${type}</span>
+          <div style="text-align:right">
+            <div class="anom-count">${cur}</div>
+            <div class="anom-z">IF score: ${ifr.scores[i]}</div>
+          </div>
+        </div>
+        <div style="font-family:var(--mono);font-size:.58rem;color:var(--muted)">${log[i].timestamp}</div>
+        <div style="display:flex;flex-direction:column;gap:6px;width:100%">
+          <div style="background:rgba(191,90,242,.07);border:1px solid rgba(191,90,242,.2);border-radius:4px;padding:9px 12px">
+            <div style="font-family:var(--mono);font-size:.5rem;letter-spacing:.14em;color:var(--purple);margin-bottom:4px">WHY IT'S FLAGGED</div>
+            <div style="font-size:.73rem;color:var(--text);line-height:1.5">${why}</div>
+          </div>
+          <div style="background:rgba(0,229,255,.05);border:1px solid rgba(0,229,255,.15);border-radius:4px;padding:9px 12px">
+            <div style="font-family:var(--mono);font-size:.5rem;letter-spacing:.14em;color:var(--blue);margin-bottom:4px">WHAT IT INDICATES</div>
+            <div style="font-size:.73rem;color:var(--muted2);line-height:1.5">${indicates}</div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  const rows=log.map((e,i)=>({...e,score:ifr.scores[i],isAnom:ai.includes(i)})).sort((a,b)=>a.score-b.score);
+  document.getElementById('if-table').innerHTML=rows.map(r=>`<tr><td class="mono">${r.timestamp}</td><td class="mono" style="color:var(--text);font-weight:700">${r.count}</td><td class="mono" style="color:${r.isAnom?'var(--purple)':'var(--muted2)'}">${r.score}</td><td>${r.isAnom?'<span class="badge b-anom">⚠ YES</span>':'<span style="color:var(--muted);font-family:var(--mono);font-size:.6rem">—</span>'}</td></tr>`).join('');
+}
+
+async function clearLogs(){
+  if(!confirm('Clear all scan logs?'))return;
+  await fetch('/api/logs',{method:'DELETE'});
+  document.getElementById('status-pill').className='';
+  document.getElementById('status-pill').textContent='NO SCANS YET';
+  toast('Logs cleared','info');
+  const a=document.querySelector('.page.active').id.replace('page-','');
+  if(a==='dashboard')loadDashboard();
+  if(a==='predict')loadPredict();
+  if(a==='anomaly')loadAnomaly();
+}
+
+// Re-render on settings change
+['s-conf','s-iou','s-cap','s-low','s-zscore'].forEach(id=>{
+  document.getElementById(id).addEventListener('change',()=>{
+    const a=document.querySelector('.page.active').id.replace('page-','');
+    if(a==='dashboard')loadDashboard();
+    if(a==='predict')loadPredict();
+    if(a==='anomaly')loadAnomaly();
+  });
+});
+</script>
+</body>
+</html>
